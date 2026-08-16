@@ -15,12 +15,17 @@ os.environ["GOOGLE_API_KEY"] = os.getenv("GEMINI_API_KEY")
 
 # --- BACKEND FUNCTIONS ---
 def get_pdf_text(pdf_docs):
-    """Extracts text from uploaded PDF files."""
+    """Extracts text from uploaded PDF files safely."""
     text = ""
     for pdf in pdf_docs:
-        pdf_reader = PdfReader(pdf)
-        for page in pdf_reader.pages:
-            text += page.extract_text()
+        try:
+            pdf_reader = PdfReader(pdf)
+            for page in pdf_reader.pages:
+                extracted = page.extract_text()
+                if extracted:
+                    text += extracted + "\n"
+        except Exception as e:
+            st.error(f"Error reading file: {e}")
     return text
 
 def get_text_chunks(text):
@@ -30,6 +35,8 @@ def get_text_chunks(text):
 
 def get_vector_store(text_chunks):
     """Converts chunks to vectors and saves them."""
+    if not text_chunks:
+        raise ValueError("No text could be extracted from the uploaded file. Please check the file format.")
     embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-001")
     vector_store = FAISS.from_texts(text_chunks, embedding=embeddings)
     vector_store.save_local("faiss_index")
